@@ -31,7 +31,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,Bl
 .completed .status-pill{background:var(--gold-soft);color:#765c1c}
 .customer-name{margin:10px 0 0;font-size:21px;line-height:1.35;font-weight:750;overflow-wrap:anywhere}
 .customer-kana{margin:3px 0 0;color:var(--muted);font-size:13px}
-.case-field{margin-top:15px;padding-top:13px;border-top:1px solid var(--line)}
+.case-field{margin-top:15px;padding-top:13px;border-top:1px solid var(--gold)}
 .field-label{display:block;margin-bottom:7px;color:var(--muted);font-size:12px;font-weight:650;letter-spacing:.02em}
 .work-date{font-size:19px;font-weight:750}
 .time-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
@@ -42,11 +42,13 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,Bl
 .text-value{white-space:pre-line;overflow-wrap:anywhere;line-height:1.7}
 .item-list{display:grid;gap:7px;margin:0;padding:0;list-style:none}
 .item-list li{padding:9px 11px;border-radius:9px;background:#f5f8f7;line-height:1.5;overflow-wrap:anywhere}
-.place{padding:12px 0;border-top:1px solid var(--line)}
+.place{padding:12px 0;border-top:1px solid var(--gold)}
 .place:first-of-type{border-top:0;padding-top:0}
 .place-label{display:block;margin-bottom:5px;color:var(--teal-dark);font-size:14px;font-weight:750}
+.place-postal{display:block;margin-bottom:4px;color:var(--muted);font-size:14px;font-weight:650}
 .place-address{font-size:15px;line-height:1.55;overflow-wrap:anywhere}
-.place-building{margin-top:4px;color:var(--muted);font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.place-meta{display:flex;flex-wrap:wrap;align-items:center;margin-top:6px;color:var(--muted);font-size:14px;line-height:1.5}
+.place-detail+.place-detail{margin-left:10px;padding-left:10px;border-left:1px solid var(--gold)}
 .hidden{display:none!important}
 @media(max-width:380px){.wrap{padding:12px 10px 24px}.card{padding:14px}.case-card{padding:13px}.customer-name{font-size:19px}.time-grid{gap:7px}.time-box{padding:10px}.time-value{font-size:17px}}
 </style>
@@ -80,13 +82,13 @@ function renderCase(c){
  appendText(topline,'span','status-pill',done?'終了':'新規');
  card.append(topline);
  appendText(card,'h3','customer-name',c.customer_name||'お客様');
- if(c.customer_kana)appendText(card,'p','customer-kana','ふりがな：'+c.customer_kana);
+ if(c.customer_kana)appendText(card,'p','customer-kana',c.customer_kana);
  const date=dateText(c.work_date);
  if(date){const block=document.createElement('div');block.className='case-field';appendText(block,'small','field-label','作業日時');appendText(block,'div','work-date',date);card.append(block)}
  if(c.meeting_time||c.return_time){const block=document.createElement('div');block.className='case-field';appendText(block,'small','field-label','時間');const grid=document.createElement('div');grid.className='time-grid';if(c.meeting_time){const box=document.createElement('div');box.className='time-box';appendText(box,'small','time-label','集合時間');appendText(box,'strong','time-value',c.meeting_time);grid.append(box)}if(c.return_time){const box=document.createElement('div');box.className='time-box return';appendText(box,'small','time-label','帰着予定時間');appendText(box,'strong','time-value',c.return_time);grid.append(box)}block.append(grid);card.append(block)}
  fieldBlock(card,'作業内容',c.work_summary);
  if(Array.isArray(c.work_items)&&c.work_items.length){const block=document.createElement('div');block.className='case-field';appendText(block,'small','field-label','荷物内容');const list=document.createElement('ul');list.className='item-list';c.work_items.forEach(function(item){appendText(list,'li','',item)});block.append(list);card.append(block)}
- if(Array.isArray(c.addresses)&&c.addresses.length){const block=document.createElement('div');block.className='case-field';appendText(block,'small','field-label','住所');c.addresses.forEach(function(place){const row=document.createElement('div');row.className='place';appendText(row,'span','place-label',place.label);appendText(row,'div','place-address',place.address);appendText(row,'div','place-building',place.building);block.append(row)});card.append(block)}
+ if(Array.isArray(c.addresses)&&c.addresses.length){const block=document.createElement('div');block.className='case-field';appendText(block,'small','field-label','住所');c.addresses.forEach(function(place){const row=document.createElement('div');row.className='place';appendText(row,'span','place-label',place.label);if(place.postal)appendText(row,'div','place-postal','〒'+place.postal);appendText(row,'div','place-address',place.address);if(place.building||place.floor){const meta=document.createElement('div');meta.className='place-meta';appendText(meta,'span','place-detail',place.building);appendText(meta,'span','place-detail',place.floor);row.append(meta)}block.append(row)});card.append(block)}
  fieldBlock(card,'立寄所',c.stops);
  fieldBlock(card,'作業上の注意',c.notes);
  return card;
