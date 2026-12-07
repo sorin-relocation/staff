@@ -55,7 +55,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,Bl
 </head>
 <body><main class="wrap">
 <header class="head"><strong>SŌRIN スタッフフォーム</strong><small>LINE連携・担当案件確認</small></header>
-<section class="card" id="entry"><p class="muted" id="formHelp">スタッフIDを入力してください。</p><form id="staffForm"><label class="field">スタッフID<input id="staffId" name="staffId" autocomplete="off" inputmode="numeric" required pattern="[0-9]+" placeholder="例：001"></label><button class="btn" id="submitBtn" type="submit">担当案件を見る</button></form><p id="status" class="status" role="status"></p></section>
+<section class="card" id="entry"><p class="muted" id="formHelp">LINEアカウントを確認しています…</p><form id="staffForm"><label class="field hidden">スタッフID<input id="staffId" name="staffId" autocomplete="off" inputmode="numeric" required pattern="[0-9]+" placeholder="例：001"></label><button class="btn hidden" id="submitBtn" type="submit">担当案件を見る</button></form><p id="status" class="status" role="status"></p></section>
 <section class="card hidden" id="cases"><p class="status" id="caseStatus">担当案件を確認しています…</p><div id="details"></div></section>
 <p class="muted">このページでは、スタッフに許可された案件情報だけを表示します。</p></main>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
@@ -89,9 +89,10 @@ function renderCase(c,index=1,total=1){
  if(c.meeting_time||c.return_time){const block=document.createElement('div');block.className='case-field';appendText(block,'small','field-label','時間');const grid=document.createElement('div');grid.className='time-grid';if(c.meeting_time){const box=document.createElement('div');box.className='time-box';appendText(box,'small','time-label','集合時間');appendText(box,'strong','time-value',c.meeting_time);grid.append(box)}if(c.return_time){const box=document.createElement('div');box.className='time-box return';appendText(box,'small','time-label','帰着予定時間');appendText(box,'strong','time-value',c.return_time);grid.append(box)}block.append(grid);card.append(block)}
  fieldBlock(card,'作業内容',c.work_summary);
  if(Array.isArray(c.work_items)&&c.work_items.length){const block=document.createElement('div');block.className='case-field';appendText(block,'small','field-label','荷物内容');const list=document.createElement('ul');list.className='item-list';c.work_items.forEach(function(item){appendText(list,'li','',item)});block.append(list);card.append(block)}
- if(Array.isArray(c.addresses)&&c.addresses.length){const block=document.createElement('div');block.className='case-field';appendText(block,'small','field-label','住所');c.addresses.forEach(function(place){const row=document.createElement('div');row.className='place';appendText(row,'span','place-label',place.label);if(place.postal)appendText(row,'div','place-postal','〒'+place.postal);appendText(row,'div','place-address',place.address);if(place.building||place.floor){const meta=document.createElement('div');meta.className='place-meta';appendText(meta,'span','place-detail',place.building);appendText(meta,'span','place-detail',place.floor);row.append(meta)}block.append(row)});card.append(block)}
- fieldBlock(card,'立寄所',c.stops);
+ if(Array.isArray(c.addresses)&&c.addresses.length){const block=document.createElement('div');block.className='case-field';appendText(block,'small','field-label','住所');c.addresses.forEach(function(place){const row=document.createElement('div');row.className='place';appendText(row,'span','place-label',place.label);if(place.postal)appendText(row,'div','place-postal','〒'+place.postal);if(place.region)appendText(row,'div','place-address',place.region);if(place.street)appendText(row,'div','place-address',place.street);if(place.building)appendText(row,'div','place-address',place.building);if(place.floor)appendText(row,'div','place-address',place.floor)block.append(row)});card.append(block)}
+ if(Array.isArray(c.stops)?c.stops.some(function(v){return String(v||'').trim()}):String(c.stops||'').trim())fieldBlock(card,'立寄所',c.stops);
  fieldBlock(card,'作業上の注意',c.notes);
+ fieldBlock(card,'管理メモ',c.management_memo);
  return card;
 }
 function renderCases(cases){
@@ -121,7 +122,7 @@ async function main(){
  try{
   await liff.init({liffId:LIFF_ID});inviteToken=new URL(location.href).searchParams.get('staff_invite');
   if(!liff.isLoggedIn()){liff.login({redirectUri:location.href});return}
-  if(inviteToken){document.getElementById('formHelp').textContent='初回のLINE連携です。招待リンクから開いていることを確認し、スタッフIDを入力してください。';submitBtn.textContent='LINEと連携する';return}
+  if(inviteToken){document.getElementById('staffId').closest('.field')?.classList.remove('hidden');submitBtn.classList.remove('hidden');document.getElementById('formHelp').textContent='初回のLINE連携です。招待リンクから開いていることを確認し、スタッフIDを入力してください。';submitBtn.textContent='LINEと連携する';return}
   const staffIdField=document.getElementById('staffId').closest('.field');
   staffIdField?.classList.add('hidden');submitBtn.classList.add('hidden');
   document.getElementById('formHelp').textContent='LINEアカウントを確認しています。しばらくお待ちください。';statusEl.textContent='担当案件を読み込んでいます…';submitBtn.disabled=true;
