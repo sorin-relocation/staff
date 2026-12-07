@@ -54,7 +54,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,Bl
 </style>
 </head>
 <body><main class="wrap">
-<header class="head"><strong>SŌRIN スタッフフォーム</strong><small>スタッフIDで登録・案件確認</small></header>
+<header class="head"><strong>SŌRIN スタッフフォーム</strong><small>LINE連携・担当案件確認</small></header>
 <section class="card" id="entry"><p class="muted" id="formHelp">スタッフIDを入力してください。</p><form id="staffForm"><label class="field">スタッフID<input id="staffId" name="staffId" autocomplete="off" inputmode="numeric" required pattern="[0-9]+" placeholder="例：001"></label><button class="btn" id="submitBtn" type="submit">担当案件を見る</button></form><p id="status" class="status" role="status"></p></section>
 <section class="card hidden" id="cases"><p class="status" id="caseStatus">担当案件を確認しています…</p><div id="details"></div></section>
 <p class="muted">このページでは、スタッフに許可された案件情報だけを表示します。</p></main>
