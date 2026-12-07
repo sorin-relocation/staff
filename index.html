@@ -110,7 +110,7 @@ function renderRecruitment(r,idToken,recruitmentId){
  if(r.alreadyApplied)message.textContent='この案件はすでに担当に設定されています。';
  else if(r.status!=='open')message.textContent='この募集は終了しました。';
  else if(!r.canApply)message.textContent='募集人数に達しました。';
- button.addEventListener('click',async function(){
+ button.onclick=async function(){
   button.disabled=true;button.textContent='確定しています…';message.textContent='';
   try{
    const result=await invoke(RECRUIT_FUNCTION,{action:'claim',recruitmentId:recruitmentId,idToken:idToken});
@@ -119,11 +119,15 @@ function renderRecruitment(r,idToken,recruitmentId){
    button.textContent='担当に決定しました';
   }catch(error){
    message.textContent=error.message||'応募を確定できませんでした。';
-   button.textContent='募集内容を更新';
+   button.textContent='募集状況を更新';
    button.disabled=false;
-   button.onclick=function(){location.reload()};
+   button.onclick=async function(){
+    button.disabled=true;button.textContent='確認中…';
+    try{const latest=await invoke(RECRUIT_FUNCTION,{action:'view',recruitmentId:recruitmentId,idToken:idToken});if(!latest.success)throw new Error(latest.error||'募集内容を確認できませんでした。');renderRecruitment(latest.recruitment,idToken,recruitmentId)}
+    catch(refreshError){message.textContent=refreshError.message||'募集内容を更新できませんでした。';button.disabled=false;button.textContent='もう一度確認'}
+   };
   }
- });
+ };
  document.getElementById('recruitment').classList.remove('hidden');
 }
 function renderCases(cases){
