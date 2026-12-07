@@ -117,10 +117,10 @@ function renderRecruitment(r,idToken,recruitmentId){
  }
  appendText(root,'p','recruit-count','募集 '+r.slots+'人 ／ 応募 '+r.acceptedCount+'人');
  const message=document.createElement('p');message.className='status';root.append(message);
- const button=document.createElement('button');button.className='btn';button.type='button';button.textContent=r.alreadyApplied?'すでに担当です':r.status==='open'?'応募する':'募集終了';button.disabled=!r.canApply;root.append(button);
- if(r.alreadyApplied)message.textContent='この案件はすでに担当に設定されています。';
- else if(r.status!=='open')message.textContent='この募集は終了しました。';
- else if(!r.canApply)message.textContent='募集人数に達しました。';
+ const button=document.createElement('button');button.className='btn';button.type='button';button.textContent=r.alreadyApplied?'応募済み':(r.status!=='open'||Number(r.acceptedCount)>=Number(r.slots))?'応募終了':'応募する';button.disabled=!r.canApply;root.append(button);
+ if(r.alreadyApplied)message.textContent='この募集には応募済みです。';
+ else if(r.status!=='open'||Number(r.acceptedCount)>=Number(r.slots))message.textContent='この募集は終了しました。';
+ else if(!r.canApply)message.textContent='この募集には応募できません。';
  button.onclick=async function(){
   button.disabled=true;button.textContent='確定しています…';message.textContent='';
   try{
