@@ -56,6 +56,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,Bl
 <body><main class="wrap">
 <header class="head"><strong>SŌRIN スタッフフォーム</strong><small>LINE連携・担当案件確認</small></header>
 <section class="card" id="entry"><p class="muted" id="formHelp">LINEアカウントを確認しています…</p><form id="staffForm"><label class="field hidden">スタッフID<input id="staffId" name="staffId" autocomplete="off" inputmode="numeric" required pattern="[0-9]+" placeholder="例：001"></label><button class="btn hidden" id="submitBtn" type="submit">担当案件を見る</button></form><p id="status" class="status" role="status"></p></section>
+<section class="card hidden" id="recruitment"><div id="recruitmentDetails"></div></section>
 <section class="card hidden" id="cases"><p class="status" id="caseStatus">担当案件を確認しています…</p><div id="details"></div></section>
 <p class="muted">このページでは、スタッフに許可された案件情報だけを表示します。</p></main>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
@@ -65,6 +66,7 @@ const SUPABASE_URL='https://raelrzegewoftknalsws.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_2Hzm21bczQC7uhCtrGHn1Q_8OhA_K9o';
 const ACCEPT_FUNCTION='staff-accept-invite';
 const VIEW_FUNCTION='staff-my-cases';
+const RECRUIT_FUNCTION='staff-recruitment';
 const statusEl=document.getElementById('status');
 const submitBtn=document.getElementById('submitBtn');
 let inviteToken=null;
@@ -95,6 +97,35 @@ function renderCase(c,index=1,total=1){
  fieldBlock(card,'管理メモ',c.management_memo);
  return card;
 }
+function renderRecruitment(r,idToken,recruitmentId){
+ const root=document.getElementById('recruitmentDetails');root.replaceChildren();
+ appendText(root,'h2','', 'スタッフ募集');
+ appendText(root,'p','muted',r.caseNo||'案件');
+ appendText(root,'p','status','作業日時：'+[r.workDate,r.workTime].filter(Boolean).join('　'));
+ if(r.choko)appendText(root,'p','status','作業場所：'+(r.workCity||'未登録'));
+ else appendText(root,'p','status','搬出元：'+(r.fromCity||'未登録')+'　→　搬入先：'+(r.toCity||'未登録'));
+ appendText(root,'p','status','募集 '+r.slots+'人 ／ 応募 '+r.acceptedCount+'人');
+ const message=document.createElement('p');message.className='status';root.append(message);
+ const button=document.createElement('button');button.className='btn';button.type='button';button.textContent=r.alreadyApplied?'すでに担当です':r.status==='open'?'応募する':'募集終了';button.disabled=!r.canApply;root.append(button);
+ if(r.alreadyApplied)message.textContent='この案件はすでに担当に設定されています。';
+ else if(r.status!=='open')message.textContent='この募集は終了しました。';
+ else if(!r.canApply)message.textContent='募集人数に達しました。';
+ button.addEventListener('click',async function(){
+  button.disabled=true;button.textContent='確定しています…';message.textContent='';
+  try{
+   const result=await invoke(RECRUIT_FUNCTION,{action:'claim',recruitmentId:recruitmentId,idToken:idToken});
+   if(!result.success)throw new Error(result.error||'応募を確定できませんでした。');
+   message.textContent='担当に決まりました。募集 '+result.slots+'人 ／ 応募 '+result.accepted_count+'人';
+   button.textContent='担当に決定しました';
+  }catch(error){
+   message.textContent=error.message||'応募を確定できませんでした。';
+   button.textContent='募集内容を更新';
+   button.disabled=false;
+   button.onclick=function(){location.reload()};
+  }
+ });
+ document.getElementById('recruitment').classList.remove('hidden');
+}
 function renderCases(cases){
  const details=document.getElementById('details');details.replaceChildren();
  const byDate=new Map();
@@ -123,6 +154,19 @@ async function main(){
   await liff.init({liffId:LIFF_ID});inviteToken=new URL(location.href).searchParams.get('staff_invite');
   if(!liff.isLoggedIn()){liff.login({redirectUri:location.href});return}
   if(inviteToken){document.getElementById('staffId').closest('.field')?.classList.remove('hidden');submitBtn.classList.remove('hidden');document.getElementById('formHelp').textContent='初回のLINE連携です。招待リンクから開いていることを確認し、スタッフIDを入力してください。';submitBtn.textContent='LINEと連携する';return}
+  const recruitmentId=new URL(location.href).searchParams.get('recruitment_id')||'';
+  if(recruitmentId){
+   document.getElementById('staffId').closest('.field')?.classList.add('hidden');submitBtn.classList.add('hidden');
+   document.getElementById('formHelp').textContent='募集内容を確認しています。';statusEl.textContent='LINEアカウントを確認しています…';
+   try{
+    const idToken=liff.getIDToken();if(!idToken)throw new Error('LINEの本人確認情報を取得できませんでした。LINE内で開き直してください。');
+    const result=await invoke(RECRUIT_FUNCTION,{action:'view',recruitmentId:recruitmentId,idToken:idToken});
+    if(!result.success)throw new Error(result.error||'募集内容を確認できませんでした。');
+    document.getElementById('entry').classList.add('hidden');document.getElementById('cases').classList.add('hidden');
+    renderRecruitment(result.recruitment,idToken,recruitmentId);
+   }catch(error){document.getElementById('formHelp').textContent='募集を表示できません。';statusEl.textContent=error.message||'LINE連携済みのスタッフアカウントで開いてください。'}
+   return;
+  }
   const staffIdField=document.getElementById('staffId').closest('.field');
   staffIdField?.classList.add('hidden');submitBtn.classList.add('hidden');
   document.getElementById('formHelp').textContent='LINEアカウントを確認しています。しばらくお待ちください。';statusEl.textContent='担当案件を読み込んでいます…';submitBtn.disabled=true;
