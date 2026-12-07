@@ -26,7 +26,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,Bl
 .case-card{margin:10px 0 14px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--white)}
 .case-card.completed{background:#fbfbfa;border-color:#e8dfc7}
 .case-topline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.case-number{font-size:13px;color:var(--muted);font-weight:650}
+.case-order{padding:4px 8px;border-radius:20px;background:var(--gold-soft);color:#765c1c;font-size:12px;font-weight:750}.case-number{font-size:13px;color:var(--muted);font-weight:650}
 .status-pill{margin-left:auto;border-radius:20px;padding:5px 10px;background:#e5f3f1;color:var(--teal-dark);font-size:12px;font-weight:700}
 .completed .status-pill{background:var(--gold-soft);color:#765c1c}
 .customer-name{margin:10px 0 0;font-size:21px;line-height:1.35;font-weight:750;overflow-wrap:anywhere}
@@ -74,12 +74,13 @@ async function invoke(name,body){const r=await fetch(SUPABASE_URL+'/functions/v1
 function appendText(parent,tag,className,value){if(value===null||value===undefined||String(value).trim()==='')return null;const el=document.createElement(tag);el.className=className||'';el.textContent=String(value);parent.append(el);return el}
 function fieldBlock(parent,label,value){if(!value)return;const block=document.createElement('div');block.className='case-field';appendText(block,'small','field-label',label);appendText(block,'div','text-value',value);parent.append(block)}
 function dateText(value){const parts=String(value||'').slice(0,10).split('-');if(parts.length!==3||!parts.every(function(v){return /^\d+$/.test(v)}))return '';return Number(parts[0])+'年'+Number(parts[1])+'月'+Number(parts[2])+'日'}
-function renderCase(c){
- const done=c.status==='completed';
+function renderCase(c,index=1,total=1){
+ const done=['completed','完了','終了'].includes(c.status);
  const card=document.createElement('article');card.className='case-card'+(done?' completed':'');
  const topline=document.createElement('div');topline.className='case-topline';
+ if(total>1)appendText(topline,'span','case-order',index+'件目');
  appendText(topline,'span','case-number','案件番号 '+(c.case_no||''));
- appendText(topline,'span','status-pill',done?'終了':'新規');
+ appendText(topline,'span','status-pill',done?'完了':'対応中');
  card.append(topline);
  appendText(card,'h3','customer-name',c.customer_name||'お客様');
  if(c.customer_kana)appendText(card,'p','customer-kana',c.customer_kana);
@@ -95,12 +96,17 @@ function renderCase(c){
 }
 function renderCases(cases){
  const details=document.getElementById('details');details.replaceChildren();
- const groups=[
-  {label:'新規案件',items:cases.filter(function(c){return c.status!=='completed'}),done:false},
-  {label:'終了案件',items:cases.filter(function(c){return c.status==='completed'}),done:true}
- ];
- groups.forEach(function(group){const section=document.createElement('section');section.className='group';const title=document.createElement('h2');title.className='group-title';title.append(document.createTextNode(group.label));appendText(title,'span','group-count',group.items.length+'件');section.append(title);if(!group.items.length){appendText(section,'p','empty-group',group.label+'はありません。')}else{group.items.forEach(function(item){section.append(renderCase(item))})}details.append(section)});
- document.getElementById('caseStatus').textContent=cases.length?'案件を新規案件と終了案件に分けて表示しています。':'担当案件はありません。';
+ const byDate=new Map();
+ cases.forEach(function(item){const date=item.work_date||'';if(!byDate.has(date))byDate.set(date,[]);byDate.get(date).push(item)});
+ [...byDate.entries()].sort(function(a,b){return a[0].localeCompare(b[0])}).forEach(function(entry){
+  const date=entry[0],items=entry[1].slice().sort(function(a,b){return String(a.meeting_time||'').localeCompare(String(b.meeting_time||''))||String(a.case_no||'').localeCompare(String(b.case_no||''))});
+  const section=document.createElement('section');section.className='group';
+  const title=document.createElement('h2');title.className='group-title';title.append(document.createTextNode(date?dateText(date):'作業日未定'));
+  appendText(title,'span','group-count',items.length+'件');section.append(title);
+  items.forEach(function(item,index){section.append(renderCase(item,index+1,items.length))});
+  details.append(section);
+ });
+ document.getElementById('caseStatus').textContent=cases.length?'担当案件を作業日ごとに表示しています。':'担当案件はありません。';
  document.getElementById('cases').classList.remove('hidden');
 }
 async function loadMyCases(idToken,staffId=''){
