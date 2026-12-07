@@ -99,7 +99,7 @@ function renderCase(c,index=1,total=1){
 }
 function renderAssignmentConfirmation(notificationSent){
  const root=document.getElementById('recruitmentDetails');root.replaceChildren();
- appendText(root,'h2','', '作業メンバーに決定しました。');
+ appendText(root,'h2','', '作業スタッフに決定しました。');
  appendText(root,'p','status','案件が成約確定した後、');
  appendText(root,'p','status','作業の詳細をLINEでお送りします。');
  if(notificationSent===false)appendText(root,'p','muted','LINEの確認カードを送信できませんでした。管理者にお問い合わせください。');
