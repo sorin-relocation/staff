@@ -103,13 +103,41 @@ function renderCases(cases){
  document.getElementById('caseStatus').textContent=cases.length?'案件を新規案件と終了案件に分けて表示しています。':'担当案件はありません。';
  document.getElementById('cases').classList.remove('hidden');
 }
+async function loadMyCases(idToken,staffId=''){
+ const caseId=new URL(location.href).searchParams.get('case_id')||'';
+ const result=await invoke(VIEW_FUNCTION,{idToken:idToken,staffId:staffId||undefined,caseId:caseId||undefined});
+ if(result.success===false)throw new Error(result.error||'担当案件を確認できませんでした。');
+ renderCases(Array.isArray(result.cases)?result.cases:[]);
+ document.getElementById('entry').classList.add('hidden');
+}
 async function main(){
  if(!configReady()){const missing=[LIFF_ID.startsWith('SET_')?'LIFF ID':'',SUPABASE_URL.startsWith('SET_')?'Supabase URL':'',SUPABASE_PUBLISHABLE_KEY.startsWith('SET_')?'Supabase公開キー':''].filter(Boolean);statusEl.textContent='ページの接続設定（'+missing.join('・')+'）が未設定です。';submitBtn.disabled=true;return}
- try{await liff.init({liffId:LIFF_ID});inviteToken=new URL(location.href).searchParams.get('staff_invite');if(!liff.isLoggedIn()){liff.login({redirectUri:location.href});return}if(inviteToken){document.getElementById('formHelp').textContent='招待リンクから開いています。LINE連携のためスタッフIDを入力してください。';submitBtn.textContent='LINEと連携する'}else{document.getElementById('formHelp').textContent='案件を見るたびにスタッフIDを入力してください。LINE連携済みの本人確認も行います。';submitBtn.textContent='担当案件を見る'}}catch(e){statusEl.textContent='LINEを起動できませんでした。LINE内でページを開き直してください。';submitBtn.disabled=true}
+ try{
+  await liff.init({liffId:LIFF_ID});inviteToken=new URL(location.href).searchParams.get('staff_invite');
+  if(!liff.isLoggedIn()){liff.login({redirectUri:location.href});return}
+  if(inviteToken){document.getElementById('formHelp').textContent='初回のLINE連携です。招待リンクから開いていることを確認し、スタッフIDを入力してください。';submitBtn.textContent='LINEと連携する';return}
+  document.getElementById('formHelp').textContent='LINEアカウントを確認しています…';statusEl.textContent='担当案件を読み込んでいます…';submitBtn.disabled=true;
+  const idToken=liff.getIDToken();if(!idToken)throw new Error('LINEの本人確認情報を取得できませんでした。LINE内で開き直してください。');
+  await loadMyCases(idToken);
+ }catch(e){statusEl.textContent=e.message||'担当案件を読み込めませんでした。初回の方は管理者から届いた招待リンクを開いてください。'}
+ finally{submitBtn.disabled=false}
 }
 document.getElementById('staffForm').addEventListener('submit',async function(e){
- e.preventDefault();const staffId=document.getElementById('staffId').value.trim();if(!/^\d+$/.test(staffId)){statusEl.textContent='スタッフIDは数字で入力してください。';return}if(!configReady())return;submitBtn.disabled=true;statusEl.textContent='本人確認をしています…';
- try{const idToken=liff.getIDToken();if(!idToken)throw new Error('LINEの本人確認情報を取得できませんでした。LINE内で開き直してください。');if(inviteToken&&!inviteAccepted){const linked=await invoke(ACCEPT_FUNCTION,{inviteToken:inviteToken,staffId:staffId,idToken:idToken});if(!linked.success)throw new Error(linked.error||'LINE連携に失敗しました。');inviteAccepted=true;statusEl.textContent='LINE連携が完了しました。続けて、案件を見るためにスタッフIDをもう一度入力してください。';document.getElementById('staffId').value='';document.getElementById('formHelp').textContent='案件を見るため、スタッフIDを再入力してください。';submitBtn.textContent='担当案件を見る';submitBtn.disabled=false;return}const result=await invoke(VIEW_FUNCTION,{staffId:staffId,idToken:idToken});if(result.success===false)throw new Error(result.error||'スタッフIDを確認できませんでした。');renderCases(Array.isArray(result.cases)?result.cases:[]);statusEl.textContent='本人確認ができました。';document.getElementById('staffId').value=''}catch(err){statusEl.textContent=err.message||'処理に失敗しました。'}finally{submitBtn.disabled=false}
+ e.preventDefault();const staffId=document.getElementById('staffId').value.trim();if(!/^\d+$/.test(staffId)){statusEl.textContent='スタッフIDは数字で入力してください。';return}if(!configReady())return;submitBtn.disabled=true;statusEl.textContent='LINEとスタッフ情報を確認しています…';
+ try{
+  const idToken=liff.getIDToken();if(!idToken)throw new Error('LINEの本人確認情報を取得できませんでした。LINE内で開き直してください。');
+  if(inviteToken){
+   const linked=await invoke(ACCEPT_FUNCTION,{inviteToken:inviteToken,staffId:staffId,idToken:idToken});
+   if(!linked.success)throw new Error(linked.error||'LINE連携に失敗しました。');
+   inviteToken=null;
+   await loadMyCases(idToken,staffId);
+   statusEl.textContent='LINE連携が完了しました。担当案件を表示しています。';
+   return;
+  }
+  await loadMyCases(idToken,staffId);
+  statusEl.textContent='本人確認ができました。';
+ }catch(err){statusEl.textContent=err.message||'処理に失敗しました。'}
+ finally{submitBtn.disabled=false}
 });
 main();
 </script></body></html>
